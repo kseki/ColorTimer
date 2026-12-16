@@ -22,6 +22,8 @@ make format        # swift-format で整形し、SwiftLint の自動修正をか
 make lint          # swift-format と SwiftLint を strict で検査
 make check         # lint + test
 open build/Build/Products/Debug/ColorTimer.app
+open build/Build/Products/Debug/ColorTimer.app --args -debugStartSeconds 10   # Debug ビルドのみ。起動直後に10秒タイマー開始
+/usr/bin/log stream --info --predicate 'subsystem == "com.kseki.ColorTimer"'   # ログを見る（zsh では log が組み込みなのでフルパスで）
 ```
 
 ## テスト
