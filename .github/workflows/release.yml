@@ -1,0 +1,47 @@
+name: Release
+
+# v で始まるタグ（例: v1.0.0）を push すると、Release ビルドの zip を GitHub Releases に上げる。
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Install tools
+        run: |
+          command -v xcodegen || brew install xcodegen
+          command -v swiftlint || brew install swiftlint
+      - name: Test
+        run: make test
+      - name: Build zip
+        run: make release VERSION="${GITHUB_REF_NAME#v}"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ZIP="build/ColorTimer-${VERSION}.zip"
+          (cd build && shasum -a 256 "ColorTimer-${VERSION}.zip" > "ColorTimer-${VERSION}.zip.sha256")
+          cat > notes.md <<'NOTES'
+          ## インストール
+
+          1. `ColorTimer-*.zip` をダウンロードして展開し、`ColorTimer.app` を「アプリケーション」フォルダに移します
+          2. 初回は「開発元を確認できないため開けません」と出ます。システム設定の「プライバシーとセキュリティ」を開き、下の方にある「このまま開く」を押してください
+          3. もう一度開くと起動し、メニューバーにタイマーのアイコンが出ます
+
+          Apple の開発者署名と公証はしていないため、初回だけこの操作が必要です。詳しくは README を見てください。
+          NOTES
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "${ZIP}.sha256" \
+            --title "ColorTimer ${VERSION}" \
+            --notes-file notes.md \
+            --generate-notes

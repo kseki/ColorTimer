@@ -1,4 +1,4 @@
-.PHONY: generate build test test-only coverage lint format format-check check clean
+.PHONY: generate build test test-only coverage lint format format-check check release clean
 
 SCHEME := ColorTimer
 DERIVED := build
@@ -36,6 +36,19 @@ format-check:
 	xcrun swift-format lint --strict --recursive $(SOURCES)
 
 check: lint test
+
+# 配布用の zip を作る。例: make release VERSION=1.0.0
+VERSION ?= 0.0.0
+RELEASE_APP := $(DERIVED)/Build/Products/Release/$(SCHEME).app
+RELEASE_ZIP := $(DERIVED)/$(SCHEME)-$(VERSION).zip
+
+release: generate
+	xcodebuild -scheme $(SCHEME) -configuration Release -derivedDataPath $(DERIVED) \
+		MARKETING_VERSION=$(VERSION) ONLY_ACTIVE_ARCH=NO -quiet build
+	codesign --verify --deep --strict $(RELEASE_APP)
+	rm -f $(RELEASE_ZIP)
+	ditto -c -k --sequesterRsrc --keepParent $(RELEASE_APP) $(RELEASE_ZIP)
+	@echo "作成: $(RELEASE_ZIP)"
 
 clean:
 	rm -rf $(DERIVED) $(SCHEME).xcodeproj

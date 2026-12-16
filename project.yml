@@ -27,6 +27,8 @@ targets:
         LSUIElement: true
         CFBundleDisplayName: ColorTimer
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
     postCompileScripts:
       - name: SwiftLint
         script: "\"$SRCROOT/scripts/swiftlint-build-phase.sh\""
