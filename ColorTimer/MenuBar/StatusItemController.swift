@@ -1,31 +1,49 @@
 import AppKit
 
-/// メニューバーのアイコン。
+/// メニューバーのアイコン。左クリックで設定パネル、右クリックでメニューを出す。
 ///
-/// Phase 1 では、動作確認用の仮メニュー（プリセットで開始・一時停止・停止・終了）を出す。
-/// Phase 3 で左クリックの設定パネル、Phase 4 で右クリックの表示オプションに置き換える。
+/// 右クリックのメニューは動作確認用の仮のもの（一時停止・停止・終了）。Phase 4 で表示オプションに置き換える。
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
-    private let engine: TimerEngine
-    private let ticker: TimerTicker
+    private let timer: TimerController
+    private let popover: PopoverController
     private let statusItem: NSStatusItem
+    private let menu = NSMenu()
 
-    init(engine: TimerEngine, ticker: TimerTicker) {
-        self.engine = engine
-        self.ticker = ticker
+    private var engine: TimerEngine { timer.engine }
+
+    init(timer: TimerController, popover: PopoverController) {
+        self.timer = timer
+        self.popover = popover
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
         let image = NSImage(systemSymbolName: "timer", accessibilityDescription: "ColorTimer")
         image?.isTemplate = true
-        statusItem.button?.image = image
-        statusItem.button?.imagePosition = .imageLeading
-
-        let menu = NSMenu()
+        if let button = statusItem.button {
+            button.image = image
+            button.imagePosition = .imageLeading
+            button.target = self
+            button.action = #selector(buttonClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
         menu.delegate = self
-        statusItem.menu = menu
-
         updateButton()
+    }
+
+    @objc private func buttonClicked(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        let isRightClick = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+        if isRightClick {
+            popover.close()
+            statusItem.menu = menu
+            sender.performClick(nil)
+            statusItem.menu = nil
+        } else if popover.isShown {
+            popover.close()
+        } else {
+            popover.show(relativeTo: sender)
+        }
     }
 
     // MARK: - NSMenuDelegate
@@ -33,20 +51,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        let debugItem = NSMenuItem(title: "10秒（動作確認用）", action: #selector(startSeconds(_:)), keyEquivalent: "")
-        debugItem.target = self
-        debugItem.tag = 10
-        menu.addItem(debugItem)
-
-        for minutes in SettingsDefault.presetMinutes {
-            let item = NSMenuItem(title: "\(minutes)分", action: #selector(startSeconds(_:)), keyEquivalent: "")
-            item.target = self
-            item.tag = minutes * 60
-            menu.addItem(item)
-        }
+        #if DEBUG
+            let debugItem = NSMenuItem(title: "10秒（動作確認用）", action: #selector(startDebug), keyEquivalent: "")
+            debugItem.target = self
+            menu.addItem(debugItem)
+            menu.addItem(.separator())
+        #endif
 
         if engine.state == .running || engine.state == .paused {
-            menu.addItem(.separator())
             let pauseTitle = engine.state == .running ? "一時停止" : "再開"
             let pauseItem = NSMenuItem(title: pauseTitle, action: #selector(togglePause), keyEquivalent: "")
             pauseItem.target = self
@@ -54,9 +66,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             let stopItem = NSMenuItem(title: "停止", action: #selector(stop), keyEquivalent: "")
             stopItem.target = self
             menu.addItem(stopItem)
+            menu.addItem(.separator())
         }
 
-        menu.addItem(.separator())
         let quitItem = NSMenuItem(title: "終了", action: #selector(quit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
@@ -64,19 +76,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     // MARK: - Actions
 
-    @objc private func startSeconds(_ sender: NSMenuItem) {
-        engine.start(duration: TimeInterval(sender.tag))
-        ticker.stateDidChange()
+    @objc private func startDebug() {
+        timer.start(seconds: 10)
     }
 
     @objc private func togglePause() {
-        engine.togglePause()
-        ticker.stateDidChange()
+        timer.togglePause()
     }
 
     @objc private func stop() {
-        engine.stop()
-        ticker.stateDidChange()
+        timer.stop()
     }
 
     @objc private func quit() {
@@ -85,15 +94,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     /// 動作確認用に、実行中は残り時間をアイコンの横に出す。Phase 6 でミニゲージに置き換える。
     func updateButton() {
+        let title: String
         switch engine.state {
-        case .running:
-            statusItem.button?.title = " " + TimeText.format(engine.remaining)
-        case .paused:
-            statusItem.button?.title = " " + TimeText.format(engine.remaining) + " ⏸"
-        case .finished:
-            statusItem.button?.title = " 0"
-        case .idle:
-            statusItem.button?.title = ""
+        case .running: title = " " + TimeText.format(engine.remaining)
+        case .paused: title = " " + TimeText.format(engine.remaining) + " ⏸"
+        case .finished: title = " 0"
+        case .idle: title = ""
+        }
+        if statusItem.button?.title != title {
+            statusItem.button?.title = title
         }
     }
 }

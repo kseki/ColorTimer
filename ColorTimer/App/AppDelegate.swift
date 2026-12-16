@@ -4,6 +4,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let engine = TimerEngine()
     private var ticker: TimerTicker?
+    private var timerController: TimerController?
     private var statusItemController: StatusItemController?
     private let indicatorModel = IndicatorModel()
     private var indicatorPanels: IndicatorPanelController?
@@ -12,7 +13,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         let ticker = TimerTicker(engine: engine)
         self.ticker = ticker
-        let statusItemController = StatusItemController(engine: engine, ticker: ticker)
+        let timerController = TimerController(engine: engine, ticker: ticker)
+        self.timerController = timerController
+        let popover = PopoverController(timer: timerController, model: indicatorModel)
+        let statusItemController = StatusItemController(timer: timerController, popover: popover)
         self.statusItemController = statusItemController
         let indicatorPanels = IndicatorPanelController(model: indicatorModel)
         self.indicatorPanels = indicatorPanels
@@ -33,8 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
             let seconds = UserDefaults.standard.double(forKey: "debugStartSeconds")
             guard seconds > 0 else { return }
-            engine.start(duration: seconds)
-            ticker?.stateDidChange()
+            timerController?.start(seconds: seconds)
         #endif
     }
 
