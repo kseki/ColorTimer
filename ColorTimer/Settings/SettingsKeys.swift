@@ -43,5 +43,6 @@ enum SettingsDefault {
     static let redZoneRatio = 0.10
     static let maxDurationMinutes = 60
     static let presetMinutes = [5, 10, 15, 25, 30, 60]
+    static let presets = PresetList(presetMinutes)
     static let ringSize = "M"
 }

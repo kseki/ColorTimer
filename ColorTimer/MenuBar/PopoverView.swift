@@ -10,6 +10,7 @@ struct PopoverView: View {
     @AppStorage(SettingsKey.maxDurationMinutes) private var maxMinutes = SettingsDefault.maxDurationMinutes
     @AppStorage(SettingsKey.colorSteps) private var colorSteps = SettingsDefault.colorSteps
     @AppStorage(SettingsKey.redZoneRatio) private var redZoneRatio = SettingsDefault.redZoneRatio
+    @AppStorage(SettingsKey.presetMinutes) private var presetList = SettingsDefault.presets
 
     @State private var dragSession: DragBarSession?
 
@@ -72,8 +73,7 @@ struct PopoverView: View {
     }
 
     private var presets: some View {
-        let minutes =
-            UserDefaults.standard.array(forKey: SettingsKey.presetMinutes) as? [Int] ?? SettingsDefault.presetMinutes
+        let minutes = presetList.minutes
         return HStack(spacing: 4) {
             ForEach(Array(minutes.prefix(6).enumerated()), id: \.offset) { _, value in
                 Button {

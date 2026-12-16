@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let indicatorModel = IndicatorModel()
     private var indicatorPanels: IndicatorPanelController?
     private var wakeObserver: NSObjectProtocol?
+    private var defaultsObserver: NSObjectProtocol?
+    private let settingsWindow = SettingsWindowController()
 
     func applicationDidFinishLaunching(_: Notification) {
         let ticker = TimerTicker(engine: engine)
@@ -16,7 +18,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let timerController = TimerController(engine: engine, ticker: ticker)
         self.timerController = timerController
         let popover = PopoverController(timer: timerController, model: indicatorModel)
-        let statusItemController = StatusItemController(timer: timerController, popover: popover)
+        let statusItemController = StatusItemController(
+            timer: timerController,
+            popover: popover,
+            settingsWindow: settingsWindow
+        )
         self.statusItemController = statusItemController
         let indicatorPanels = IndicatorPanelController(model: indicatorModel)
         self.indicatorPanels = indicatorPanels
@@ -28,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             indicatorPanels.refresh()
         }
         observeWake()
+        observeSettings()
         Log.app.info("ColorTimer 起動")
         startFromLaunchArgumentIfNeeded()
     }
@@ -39,6 +46,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard seconds > 0 else { return }
             timerController?.start(seconds: seconds)
         #endif
+    }
+
+    /// 設定が変わったら、表示・非表示や位置、更新頻度をすぐに反映する。
+    private func observeSettings() {
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let indicatorPanels = self.indicatorPanels, let ticker = self.ticker else { return }
+                indicatorPanels.refresh()
+                let visible = indicatorPanels.isAnyIndicatorEnabled
+                if ticker.isIndicatorVisible != visible { ticker.isIndicatorVisible = visible }
+            }
+        }
     }
 
     /// スリープ中に終了時刻を過ぎていたら、復帰時に終了処理をする。

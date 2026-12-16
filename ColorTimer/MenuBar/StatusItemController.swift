@@ -1,20 +1,20 @@
 import AppKit
 
-/// メニューバーのアイコン。左クリックで設定パネル、右クリックでメニューを出す。
-///
-/// 右クリックのメニューは動作確認用の仮のもの（一時停止・停止・終了）。Phase 4 で表示オプションに置き換える。
+/// メニューバーのアイコン。左クリックで設定パネル、右クリックで表示オプション（SPEC 3.3）。
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
     private let timer: TimerController
     private let popover: PopoverController
+    private let settingsWindow: SettingsWindowController
     private let statusItem: NSStatusItem
     private let menu = NSMenu()
 
     private var engine: TimerEngine { timer.engine }
 
-    init(timer: TimerController, popover: PopoverController) {
+    init(timer: TimerController, popover: PopoverController, settingsWindow: SettingsWindowController) {
         self.timer = timer
         self.popover = popover
+        self.settingsWindow = settingsWindow
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
@@ -51,27 +51,30 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        #if DEBUG
-            let debugItem = NSMenuItem(title: "10秒（動作確認用）", action: #selector(startDebug), keyEquivalent: "")
-            debugItem.target = self
-            menu.addItem(debugItem)
-            menu.addItem(.separator())
-        #endif
-
-        if engine.state == .running || engine.state == .paused {
-            let pauseTitle = engine.state == .running ? "一時停止" : "再開"
-            let pauseItem = NSMenuItem(title: pauseTitle, action: #selector(togglePause), keyEquivalent: "")
-            pauseItem.target = self
-            menu.addItem(pauseItem)
-            let stopItem = NSMenuItem(title: "停止", action: #selector(stop), keyEquivalent: "")
-            stopItem.target = self
-            menu.addItem(stopItem)
-            menu.addItem(.separator())
+        for toggle in OptionsMenuBuilder.displayToggles {
+            menu.addItem(OptionsMenuBuilder.toggleItem(toggle))
         }
 
-        let quitItem = NSMenuItem(title: "終了", action: #selector(quit), keyEquivalent: "q")
-        quitItem.target = self
-        menu.addItem(quitItem)
+        if engine.state == .running || engine.state == .paused {
+            menu.addItem(.separator())
+            let pauseTitle = engine.state == .running ? "一時停止" : "再開"
+            menu.addItem(actionItem(pauseTitle, #selector(togglePause)))
+            menu.addItem(actionItem("停止", #selector(stop)))
+        }
+
+        menu.addItem(.separator())
+        menu.addItem(actionItem("詳細設定…", #selector(openSettings), key: ","))
+        menu.addItem(OptionsMenuBuilder.toggleItem(OptionsMenuBuilder.launchAtLoginToggle))
+        #if DEBUG
+            menu.addItem(actionItem("10秒でスタート（動作確認用）", #selector(startDebug)))
+        #endif
+        menu.addItem(actionItem("終了", #selector(quit), key: "q"))
+    }
+
+    private func actionItem(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        return item
     }
 
     // MARK: - Actions
@@ -86,6 +89,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func stop() {
         timer.stop()
+    }
+
+    @objc private func openSettings() {
+        settingsWindow.show()
     }
 
     @objc private func quit() {
