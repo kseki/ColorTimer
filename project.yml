@@ -58,5 +58,10 @@ schemes:
         ColorTimer: all
         ColorTimerTests: [test]
     test:
+      gatherCoverageData: true
+      coverageTargets:
+        - ColorTimer
       targets:
-        - ColorTimerTests
+        - name: ColorTimerTests
+          parallelizable: true
+          randomExecutionOrder: true

@@ -15,12 +15,22 @@ brew install xcodegen swiftlint   # 未インストールの場合（swift-forma
 git config core.hooksPath .githooks   # clone 後に一度だけ。コミット前に lint が走る
 make generate      # project.yml から .xcodeproj を生成
 make build         # Debug ビルド（ビルド時に SwiftLint も走る）
-make test          # ユニットテスト
+make test          # ユニットテスト（結果は build/TestResults.xcresult）
+make test-only FILTER=ColorTimerTests/SetupTests   # 一部だけ実行
+make coverage      # テストしてカバレッジを表示
 make format        # swift-format で整形し、SwiftLint の自動修正をかける
 make lint          # swift-format と SwiftLint を strict で検査
 make check         # lint + test
 open build/Build/Products/Debug/ColorTimer.app
 ```
+
+## テスト
+
+- テストは Swift Testing（`import Testing`、`@Suite` / `@Test` / `#expect`）で書く。XCTest は使わない
+- テストは並列かつランダム順で実行される。テスト間で状態を共有しない
+- 時刻に依存するロジックは `ColorTimerTests/Support/FixedClock.swift` を使い、`now: () -> Date` を注入してテストする
+- `ColorTimerTests/SetupTests.swift` は環境確認用。実際のテストが入ったら消してよい
+- 色生成・セグメント計算・TimerEngine はカバレッジを高く保つ（`make coverage` で確認）
 
 ## Lint / Format
 
