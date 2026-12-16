@@ -1,0 +1,5 @@
+#!/bin/sh
+# コミット前に swift-format と SwiftLint を通す。有効化: git config core.hooksPath .githooks
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+cd "$(git rev-parse --show-toplevel)" || exit 1
+make lint

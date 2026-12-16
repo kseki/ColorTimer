@@ -1,0 +1,62 @@
+name: ColorTimer
+options:
+  bundleIdPrefix: com.kseki
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+    CLANG_ANALYZER_NONNULL: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: NO
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  ColorTimer:
+    type: application
+    platform: macOS
+    sources:
+      - path: ColorTimer
+        excludes:
+          - "**/.gitkeep"
+    info:
+      path: ColorTimer/Resources/Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleDisplayName: ColorTimer
+        LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
+    postCompileScripts:
+      - name: SwiftLint
+        script: "\"$SRCROOT/scripts/swiftlint-build-phase.sh\""
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        PRODUCT_BUNDLE_IDENTIFIER: com.kseki.ColorTimer
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        GENERATE_INFOPLIST_FILE: NO
+  ColorTimerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: ColorTimerTests
+    dependencies:
+      - target: ColorTimer
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/ColorTimer.app/Contents/MacOS/ColorTimer"
+schemes:
+  ColorTimer:
+    build:
+      targets:
+        ColorTimer: all
+        ColorTimerTests: [test]
+    test:
+      targets:
+        - ColorTimerTests

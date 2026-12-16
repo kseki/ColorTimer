@@ -11,12 +11,22 @@ macOS メニューバー常駐の色分けカウントダウンタイマー。�
 ## コマンド
 
 ```sh
-brew install xcodegen          # 未インストールの場合
-xcodegen generate              # project.yml から .xcodeproj を生成
-xcodebuild -scheme ColorTimer -configuration Debug build
-xcodebuild -scheme ColorTimer test
-open build/Debug/ColorTimer.app   # 実際の出力先に合わせる
+brew install xcodegen swiftlint   # 未インストールの場合（swift-format は Xcode に同梱）
+git config core.hooksPath .githooks   # clone 後に一度だけ。コミット前に lint が走る
+make generate      # project.yml から .xcodeproj を生成
+make build         # Debug ビルド（ビルド時に SwiftLint も走る）
+make test          # ユニットテスト
+make format        # swift-format で整形し、SwiftLint の自動修正をかける
+make lint          # swift-format と SwiftLint を strict で検査
+make check         # lint + test
+open build/Build/Products/Debug/ColorTimer.app
 ```
+
+## Lint / Format
+
+- 整形は swift-format（`.swift-format`）、バグや読みにくさの検出は SwiftLint（`.swiftlint.yml`）が担当する。役割が重なるルールは SwiftLint 側で無効にしてある
+- コードを書いたら `make format` してから `make lint` を通す。警告ゼロを保つ
+- ログは `print` ではなく `os.Logger` を使う
 
 ## 進め方
 
