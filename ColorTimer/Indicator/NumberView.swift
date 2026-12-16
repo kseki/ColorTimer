@@ -8,6 +8,7 @@ struct NumberView: View {
     @AppStorage(SettingsKey.redZoneRatio) private var redZoneRatio = SettingsDefault.redZoneRatio
     @AppStorage(SettingsKey.opacity) private var opacity = SettingsDefault.opacity
     @AppStorage(SettingsKey.ringSize) private var ringSize = SettingsDefault.ringSize
+    @AppStorage(SettingsKey.blinkInRedZone) private var blinkInRedZone = SettingsDefault.blinkInRedZone
 
     /// 縁取りの太さ（pt）と不透明度。
     private let outlineWidth: CGFloat = 1.5
@@ -15,7 +16,13 @@ struct NumberView: View {
 
     var body: some View {
         let layout = SegmentLayout(colorSteps: colorSteps, redZoneRatio: redZoneRatio)
-        let isRed = layout.isInRedZone(litCount: layout.litCount(fractionRemaining: model.fractionRemaining))
+        let isFinished = model.state == .finished
+        let isRed =
+            isFinished || layout.isInRedZone(litCount: layout.litCount(fractionRemaining: model.fractionRemaining))
+        let isDimmed = blinkInRedZone && isRed && !isFinished && model.isBlinkDimPhase
+        let visibleOpacity =
+            isFinished
+            ? (model.isFlashOn ? opacity : 0) : (isDimmed ? opacity * IndicatorEffects.blinkDimFactor : opacity)
         let red = Color(hsl: Palette.color(at: 1))
         let text = TimeText.format(model.remaining)
         let fontSize = Self.fontSize(forRingSize: ringSize)
@@ -31,7 +38,8 @@ struct NumberView: View {
                 .foregroundStyle(isRed ? red : .white)
                 .animation(.easeInOut(duration: IndicatorStyle.fadeDuration), value: isRed)
         }
-        .opacity(opacity)
+        .opacity(visibleOpacity)
+        .animation(.easeInOut(duration: IndicatorStyle.effectFadeDuration), value: visibleOpacity)
         .fixedSize()
     }
 

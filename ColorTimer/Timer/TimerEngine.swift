@@ -24,6 +24,8 @@ final class TimerEngine {
     private(set) var endDate: Date?
     /// paused 中に止めた時点の残り時間。
     private var pausedRemaining: TimeInterval?
+    /// finished になった時刻。終了時の演出のタイミングに使う。
+    private(set) var finishedAt: Date?
 
     @ObservationIgnored private let now: () -> Date
 
@@ -106,16 +108,26 @@ final class TimerEngine {
     func update() -> Bool {
         guard state == .running, let endDate, now() >= endDate else { return false }
         self.endDate = nil
+        finishedAt = now()
         state = .finished
         onFinish?()
         return true
     }
 
+    /// finished になってからの経過時間（秒）。finished 以外では nil。
+    var timeSinceFinish: TimeInterval? {
+        guard state == .finished, let finishedAt else { return nil }
+        return max(0, now().timeIntervalSince(finishedAt))
+    }
+
     /// 表示更新の間隔（秒）。running 中は 10Hz、インジケーターが何も見えていなければ 1Hz。
-    /// running 以外では更新不要なので nil。
+    /// finished の間は終了時のフラッシュのために 10Hz。それ以外は更新不要なので nil。
     static func refreshInterval(state: TimerState, isIndicatorVisible: Bool) -> TimeInterval? {
-        guard state == .running else { return nil }
-        return isIndicatorVisible ? 0.1 : 1.0
+        switch state {
+        case .running: isIndicatorVisible ? 0.1 : 1.0
+        case .finished: 0.1
+        case .idle, .paused: nil
+        }
     }
 
     private func reset() {
@@ -123,5 +135,6 @@ final class TimerEngine {
         duration = 0
         endDate = nil
         pausedRemaining = nil
+        finishedAt = nil
     }
 }

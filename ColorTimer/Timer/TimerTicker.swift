@@ -8,13 +8,15 @@ final class TimerTicker {
     private var lastLoggedText: String?
     private var finishResetTask: Task<Void, Never>?
 
-    /// インジケーターが何か表示されているか。false なら 1Hz に落とす。Phase 2 以降で使う。
+    /// インジケーターが何か表示されているか。false なら 1Hz に落とす。
     var isIndicatorVisible = true {
         didSet { reschedule() }
     }
 
     /// 更新のたびに呼ばれる。
     var onRefresh: (() -> Void)?
+    /// 終了したときに一度だけ呼ばれる（終了音など）。
+    var onFinish: (() -> Void)?
 
     /// 終了時の演出が済んで待機状態に戻るまでの時間（SPEC 4.4）。
     static let finishHoldDuration: Duration = .seconds(1.5)
@@ -67,12 +69,14 @@ final class TimerTicker {
 
     private func handleFinish() {
         Log.timer.info("終了")
+        onFinish?()
         reschedule()
         finishResetTask = Task { [weak self] in
             try? await Task.sleep(for: Self.finishHoldDuration)
             guard !Task.isCancelled, let self else { return }
             engine.acknowledgeFinish()
             Log.timer.info("待機状態に戻りました")
+            reschedule()
             onRefresh?()
         }
     }

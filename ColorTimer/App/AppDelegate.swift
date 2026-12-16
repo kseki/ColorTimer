@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var wakeObserver: NSObjectProtocol?
     private var defaultsObserver: NSObjectProtocol?
     private let settingsWindow = SettingsWindowController()
+    private let loginItem = LoginItemController()
 
     func applicationDidFinishLaunching(_: Notification) {
         let ticker = TimerTicker(engine: engine)
@@ -33,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             indicatorModel.update(from: engine)
             indicatorPanels.refresh()
         }
+        ticker.onFinish = { Self.playEndSoundIfNeeded() }
+        loginItem.loadFromSystem()
         observeWake()
         observeSettings()
         Log.app.info("ColorTimer 起動")
@@ -48,6 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    /// 終了音（SPEC 4.4）。システムサウンドの「Glass」を鳴らす。
+    private static func playEndSoundIfNeeded() {
+        let enabled =
+            UserDefaults.standard.object(forKey: SettingsKey.playEndSound) as? Bool ?? SettingsDefault.playEndSound
+        guard enabled else { return }
+        NSSound(named: NSSound.Name("Glass"))?.play()
+    }
+
     /// 設定が変わったら、表示・非表示や位置、更新頻度をすぐに反映する。
     private func observeSettings() {
         defaultsObserver = NotificationCenter.default.addObserver(
@@ -57,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, let indicatorPanels = self.indicatorPanels, let ticker = self.ticker else { return }
+                self.loginItem.settingsDidChange()
+                self.statusItemController?.updateButton()
                 indicatorPanels.refresh()
                 let visible = indicatorPanels.isAnyIndicatorEnabled
                 if ticker.isIndicatorVisible != visible { ticker.isIndicatorVisible = visible }

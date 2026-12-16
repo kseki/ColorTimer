@@ -12,6 +12,7 @@ struct RingView: View {
     @AppStorage(SettingsKey.opacity) private var opacity = SettingsDefault.opacity
     @AppStorage(SettingsKey.showDepletedOutline) private var showDepletedOutline = SettingsDefault.showDepletedOutline
     @AppStorage(SettingsKey.ringSize) private var ringSize = SettingsDefault.ringSize
+    @AppStorage(SettingsKey.blinkInRedZone) private var blinkInRedZone = SettingsDefault.blinkInRedZone
 
     /// セグメント間のすき間（度）。
     private let gapDegrees = 1.2
@@ -22,6 +23,7 @@ struct RingView: View {
         let litCount = layout.litCount(fractionRemaining: model.fractionRemaining)
         let diameter = IndicatorStyle.diameter(forSize: ringSize)
         let lineWidth = diameter * 0.14
+        let isDimmed = blinkInRedZone && layout.isInRedZone(litCount: litCount) && model.isBlinkDimPhase
 
         ZStack {
             ForEach(0..<layout.count, id: \.self) { index in
@@ -29,17 +31,21 @@ struct RingView: View {
                     .stroke(
                         colors[layout.colorIndices[index]], style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt)
                     )
-                    .opacity(segmentOpacity(isLit: index < litCount))
+                    .opacity(
+                        IndicatorStyle.segmentOpacity(
+                            isLit: index < litCount,
+                            opacity: opacity,
+                            showsDepleted: showDepletedOutline,
+                            phase: .init(model: model, isDimmed: isDimmed)
+                        )
+                    )
                     .animation(.easeInOut(duration: IndicatorStyle.fadeDuration), value: litCount)
+                    .animation(.easeInOut(duration: IndicatorStyle.effectFadeDuration), value: isDimmed)
+                    .animation(.easeInOut(duration: IndicatorStyle.effectFadeDuration), value: model.isFlashOn)
             }
         }
         .padding(lineWidth / 2)
         .frame(width: diameter, height: diameter)
-    }
-
-    private func segmentOpacity(isLit: Bool) -> Double {
-        if isLit { return opacity }
-        return showDepletedOutline ? IndicatorStyle.depletedOpacity : 0
     }
 }
 

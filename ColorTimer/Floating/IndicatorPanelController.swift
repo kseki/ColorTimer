@@ -13,6 +13,7 @@ final class IndicatorPanelController {
     private let model: IndicatorModel
     private let ringPanel: FloatingPanel
     private let numberPanel: FloatingPanel
+    private let topBarPanel: FloatingPanel
     private let defaults: UserDefaults
     private let modifiers = ModifierWatcher()
 
@@ -33,6 +34,10 @@ final class IndicatorPanelController {
         numberPanel = FloatingPanel(contentRect: .zero)
         ringPanel.setContent(RingView(model: model))
         numberPanel.setContent(NumberView(model: model).frame(maxWidth: .infinity, maxHeight: .infinity))
+        topBarPanel = FloatingPanel(contentRect: .zero)
+        topBarPanel.setContent(TopBarView(model: model))
+        // 上端バーは常にクリックを下に通し、動かせない（SPEC 5.4）。
+        topBarPanel.ignoresMouseEvents = true
 
         ringPanel.onDrag = { [weak self] proposed in self?.dragRing(to: proposed) ?? proposed }
         ringPanel.onDragEnd = { [weak self] in self?.saveRingPosition() }
@@ -49,9 +54,10 @@ final class IndicatorPanelController {
         }
     }
 
-    /// リングか数字のどちらかが表示される設定か。何もなければ更新頻度を落とす。
+    /// リング・数字・上端バーのどれかが表示される設定か。何もなければ更新頻度を落とす。
     var isAnyIndicatorEnabled: Bool {
         bool(SettingsKey.showRing, SettingsDefault.showRing) || bool(SettingsKey.showNumber, SettingsDefault.showNumber)
+            || bool(SettingsKey.showTopBar, SettingsDefault.showTopBar)
     }
 
     /// 状態と設定に合わせて表示・非表示と位置を更新する。
@@ -59,10 +65,12 @@ final class IndicatorPanelController {
         let isActive = model.state != .idle
         let showRing = isActive && bool(SettingsKey.showRing, SettingsDefault.showRing)
         let showNumber = isActive && bool(SettingsKey.showNumber, SettingsDefault.showNumber)
+        let showTopBar = isActive && bool(SettingsKey.showTopBar, SettingsDefault.showTopBar)
 
         layoutPanels()
         setVisible(ringPanel, showRing)
         setVisible(numberPanel, showNumber)
+        setVisible(topBarPanel, showTopBar)
 
         if (showRing || showNumber) && isLocked {
             modifiers.start()
@@ -101,6 +109,23 @@ final class IndicatorPanelController {
         let ringFrame = CGRect(origin: currentRingOrigin(), size: ringSize)
         setFrame(ringPanel, ringFrame)
         setFrame(numberPanel, CGRect(origin: currentNumberOrigin(ringFrame: ringFrame), size: numberSize))
+        setFrame(topBarPanel, topBarFrame())
+    }
+
+    /// 上端バーの高さと、画面幅に対する割合（SPEC 5.4）。
+    private let topBarHeight: CGFloat = 6
+    private let topBarWidthRatio: CGFloat = 0.94
+
+    /// メイン画面の上端、メニューバーの直下。
+    private func topBarFrame() -> CGRect {
+        guard let screen = NSScreen.screens.first else { return .zero }
+        let width = (screen.frame.width * topBarWidthRatio).rounded()
+        return CGRect(
+            x: screen.frame.midX - width / 2,
+            y: screen.visibleFrame.maxY - topBarHeight,
+            width: width,
+            height: topBarHeight
+        )
     }
 
     private func currentRingOrigin() -> CGPoint {

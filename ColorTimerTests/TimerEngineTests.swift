@@ -190,7 +190,26 @@ struct TimerEngineTests {
         #expect(TimerEngine.refreshInterval(state: .running, isIndicatorVisible: false) == 1.0)
     }
 
-    @Test("running 以外は表示更新しない", arguments: [TimerState.idle, .paused, .finished])
+    @Test("終了直後はフラッシュのために 10Hz で更新する")
+    func refreshIntervalWhileFinished() {
+        #expect(TimerEngine.refreshInterval(state: .finished, isIndicatorVisible: false) == 0.1)
+    }
+
+    @Test("終了からの経過時間は finished のときだけ得られる")
+    func timeSinceFinish() {
+        let engine = makeEngine()
+        engine.start(duration: 10)
+        #expect(engine.timeSinceFinish == nil)
+        clock.advance(by: 12)
+        engine.update()
+        #expect(engine.timeSinceFinish == 0)
+        clock.advance(by: 0.6)
+        #expect(abs((engine.timeSinceFinish ?? 0) - 0.6) < 1e-9)
+        engine.acknowledgeFinish()
+        #expect(engine.timeSinceFinish == nil)
+    }
+
+    @Test("idle と paused は表示更新しない", arguments: [TimerState.idle, .paused])
     func noRefreshUnlessRunning(state: TimerState) {
         #expect(TimerEngine.refreshInterval(state: state, isIndicatorVisible: true) == nil)
     }

@@ -8,6 +8,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let settingsWindow: SettingsWindowController
     private let statusItem: NSStatusItem
     private let menu = NSMenu()
+    private let clockImage: NSImage? = {
+        let image = NSImage(systemSymbolName: "timer", accessibilityDescription: "ColorTimer")
+        image?.isTemplate = true
+        return image
+    }()
+    private var lastGaugeSegments: [StatusGauge.Segment]?
+    private var lastGaugeDimmed = false
 
     private var engine: TimerEngine { timer.engine }
 
@@ -18,11 +25,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
-        let image = NSImage(systemSymbolName: "timer", accessibilityDescription: "ColorTimer")
-        image?.isTemplate = true
         if let button = statusItem.button {
-            button.image = image
-            button.imagePosition = .imageLeading
+            button.image = clockImage
+            button.imagePosition = .imageOnly
             button.target = self
             button.action = #selector(buttonClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -99,17 +104,35 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         NSApp.terminate(nil)
     }
 
-    /// 動作確認用に、実行中は残り時間をアイコンの横に出す。Phase 6 でミニゲージに置き換える。
+    /// 待機中は時計のアイコン、実行中は残量のミニゲージを出す（SPEC 3.1）。一時停止中はゲージを薄くする。
     func updateButton() {
-        let title: String
-        switch engine.state {
-        case .running: title = " " + TimeText.format(engine.remaining)
-        case .paused: title = " " + TimeText.format(engine.remaining) + " ⏸"
-        case .finished: title = " 0"
-        case .idle: title = ""
+        guard let button = statusItem.button else { return }
+        guard engine.state != .idle else {
+            lastGaugeSegments = nil
+            button.toolTip = nil
+            if button.image !== clockImage { button.image = clockImage }
+            return
         }
-        if statusItem.button?.title != title {
-            statusItem.button?.title = title
-        }
+        let defaults = UserDefaults.standard
+        let colorSteps = SettingsRange.colorSteps(
+            defaults.object(forKey: SettingsKey.colorSteps) as? Int ?? SettingsDefault.colorSteps
+        )
+        let redZone = SettingsRange.redZoneRatio(
+            defaults.object(forKey: SettingsKey.redZoneRatio) as? Double ?? SettingsDefault.redZoneRatio
+        )
+        let segments = StatusGauge.segments(
+            fractionRemaining: engine.fractionRemaining,
+            colorSteps: colorSteps,
+            redZoneRatio: redZone
+        )
+        let dimmed = engine.state == .paused
+        let remaining = TimeText.format(engine.remaining)
+        let tip = dimmed ? "残り \(remaining)（一時停止中）" : "残り \(remaining)"
+        if button.toolTip != tip { button.toolTip = tip }
+        // 見た目が変わるときだけ画像を作り直す。
+        guard segments != lastGaugeSegments || dimmed != lastGaugeDimmed else { return }
+        lastGaugeSegments = segments
+        lastGaugeDimmed = dimmed
+        button.image = StatusGauge.image(segments: segments, dimmed: dimmed)
     }
 }
