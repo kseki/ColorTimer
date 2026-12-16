@@ -5,12 +5,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let engine = TimerEngine()
     private var ticker: TimerTicker?
     private var statusItemController: StatusItemController?
+    private let indicatorModel = IndicatorModel()
+    private var indicatorPanels: IndicatorPanelController?
     private var wakeObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_: Notification) {
         let ticker = TimerTicker(engine: engine)
         self.ticker = ticker
-        statusItemController = StatusItemController(engine: engine, ticker: ticker)
+        let statusItemController = StatusItemController(engine: engine, ticker: ticker)
+        self.statusItemController = statusItemController
+        let indicatorPanels = IndicatorPanelController(model: indicatorModel)
+        self.indicatorPanels = indicatorPanels
+        ticker.isIndicatorVisible = indicatorPanels.isAnyIndicatorEnabled
+        ticker.onRefresh = { [weak self] in
+            guard let self else { return }
+            statusItemController.updateButton()
+            indicatorModel.update(from: engine)
+            indicatorPanels.refresh()
+        }
         observeWake()
         Log.app.info("ColorTimer 起動")
         startFromLaunchArgumentIfNeeded()

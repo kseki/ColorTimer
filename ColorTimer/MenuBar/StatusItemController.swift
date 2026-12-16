@@ -25,7 +25,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
 
-        ticker.onRefresh = { [weak self] in self?.updateButton() }
         updateButton()
     }
 
@@ -85,7 +84,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     /// 動作確認用に、実行中は残り時間をアイコンの横に出す。Phase 6 でミニゲージに置き換える。
-    private func updateButton() {
+    func updateButton() {
         switch engine.state {
         case .running:
             statusItem.button?.title = " " + TimeText.format(engine.remaining)
