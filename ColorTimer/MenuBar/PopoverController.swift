@@ -23,8 +23,18 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private var keyMonitor: Any?
     private let escapeSignal = EscapeSignal()
     private var isDragging = false {
-        didSet { isDragging ? startEscapePolling() : stopEscapePolling() }
+        didSet {
+            guard isDragging != oldValue else { return }
+            if isDragging {
+                isDragCancelled = false
+                startEscapePolling()
+            } else {
+                stopEscapePolling()
+            }
+        }
     }
+    /// 今のドラッグが Esc でキャンセルされたか。View の状態とは別にここで持ち、離したときの判定に使う。
+    private var isDragCancelled = false
     private var escapePollTimer: Timer?
     private var wasEscapeDown = false
 
@@ -72,6 +82,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
                 self?.timer.start(minutes: minutes)
                 self?.close()
             },
+            onDragFinish: { [weak self] minutes in self?.finishDrag(minutes: minutes) },
             onTogglePause: { [weak self] in self?.timer.togglePause() },
             onStop: { [weak self] in self?.timer.stop() },
             onDraggingChange: { [weak self] dragging in self?.isDragging = dragging }
@@ -95,9 +106,22 @@ final class PopoverController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// ドラッグバーを離した。Esc でキャンセル済み、または離した瞬間に Esc が押されていれば始めない。
+    private func finishDrag(minutes: Int) {
+        if isDragCancelled || Self.isEscapeDown {
+            Log.app.info("ドラッグはキャンセル済みのため開始しない")
+            isDragCancelled = false
+            return
+        }
+        timer.start(minutes: minutes)
+        close()
+    }
+
     private func handleEscape() {
         if isDragging {
+            guard !isDragCancelled else { return }
             Log.app.info("ドラッグを Esc でキャンセル")
+            isDragCancelled = true
             escapeSignal.fire()
         } else {
             close()
@@ -109,7 +133,7 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private func startEscapePolling() {
         stopEscapePolling()
         wasEscapeDown = Self.isEscapeDown
-        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pollEscape() }
         }
         RunLoop.main.add(timer, forMode: .common)

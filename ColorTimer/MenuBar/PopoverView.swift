@@ -5,6 +5,8 @@ struct PopoverView: View {
     let model: IndicatorModel
     let escapeSignal: EscapeSignal
     let onStart: (Int) -> Void
+    /// ドラッグバーを離したとき。キャンセル済みかの最終判定は呼び出し側で行う。
+    let onDragFinish: (Int) -> Void
     let onTogglePause: () -> Void
     let onStop: () -> Void
     let onDraggingChange: (Bool) -> Void
@@ -34,7 +36,7 @@ struct PopoverView: View {
                         dragSession = session
                         onDraggingChange(session != nil)
                     },
-                    onFinish: onStart
+                    onFinish: onDragFinish
                 )
                 HStack {
                     Text("1分")
