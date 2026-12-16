@@ -8,7 +8,7 @@ struct DragBarView: View {
     let maxMinutes: Int
     let colorSteps: Int
     let redZoneRatio: Double
-    let escapeSignal: Int
+    let escapeSignal: EscapeSignal
     let onDragChange: (DragBarSession?) -> Void
     let onFinish: (Int) -> Void
 
@@ -33,7 +33,7 @@ struct DragBarView: View {
         .frame(width: Self.width, height: Self.height)
         .contentShape(Rectangle())
         .gesture(dragGesture(mapping: mapping))
-        .onChange(of: escapeSignal) {
+        .onChange(of: escapeSignal.count) {
             guard session != nil else { return }
             session?.cancel()
             onDragChange(session)

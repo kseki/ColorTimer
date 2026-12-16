@@ -3,7 +3,7 @@ import SwiftUI
 /// 左クリックで開く設定パネルの中身（SPEC 3.2）。
 struct PopoverView: View {
     let model: IndicatorModel
-    let escapeSignal: Int
+    let escapeSignal: EscapeSignal
     let onStart: (Int) -> Void
     let onTogglePause: () -> Void
     let onStop: () -> Void

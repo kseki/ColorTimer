@@ -1,5 +1,18 @@
 import AppKit
+import CoreGraphics
+import Observation
 import SwiftUI
+
+/// ドラッグ中の Esc を View に伝えるための値。
+@MainActor
+@Observable
+final class EscapeSignal {
+    private(set) var count = 0
+
+    func fire() {
+        count += 1
+    }
+}
 
 /// 設定パネル（NSPopover）の表示と、Esc キーの検知。
 @MainActor
@@ -8,8 +21,12 @@ final class PopoverController: NSObject, NSPopoverDelegate {
     private let timer: TimerController
     private let model: IndicatorModel
     private var keyMonitor: Any?
-    private var escapeSignal = 0
-    private var isDragging = false
+    private let escapeSignal = EscapeSignal()
+    private var isDragging = false {
+        didSet { isDragging ? startEscapePolling() : stopEscapePolling() }
+    }
+    private var escapePollTimer: Timer?
+    private var wasEscapeDown = false
 
     /// Esc のキーコード。
     private static let escapeKeyCode: UInt16 = 53
@@ -80,11 +97,39 @@ final class PopoverController: NSObject, NSPopoverDelegate {
 
     private func handleEscape() {
         if isDragging {
-            escapeSignal += 1
-            render()
+            Log.app.info("ドラッグを Esc でキャンセル")
+            escapeSignal.fire()
         } else {
             close()
         }
+    }
+
+    /// ドラッグ中はキーイベントがパネルに届かないことがあるため、Esc の押下状態を直接見る。
+    /// （CGEventSource のキー状態の読み取りは、アクセシビリティの許可なしで使える）
+    private func startEscapePolling() {
+        stopEscapePolling()
+        wasEscapeDown = Self.isEscapeDown
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pollEscape() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        escapePollTimer = timer
+    }
+
+    private func stopEscapePolling() {
+        escapePollTimer?.invalidate()
+        escapePollTimer = nil
+    }
+
+    private func pollEscape() {
+        let isDown = Self.isEscapeDown
+        defer { wasEscapeDown = isDown }
+        guard isDown, !wasEscapeDown, isDragging else { return }
+        handleEscape()
+    }
+
+    private static var isEscapeDown: Bool {
+        CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(escapeKeyCode))
     }
 
     private func stopKeyMonitor() {
