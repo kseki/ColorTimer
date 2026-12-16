@@ -8,7 +8,6 @@ struct DragBarView: View {
     let maxMinutes: Int
     let colorSteps: Int
     let redZoneRatio: Double
-    let escapeSignal: EscapeSignal
     let onDragChange: (DragBarSession?) -> Void
     let onFinish: (Int) -> Void
 
@@ -31,13 +30,7 @@ struct DragBarView: View {
             ticks(mapping: mapping)
         }
         .frame(width: Self.width, height: Self.height)
-        .contentShape(Rectangle())
-        .gesture(dragGesture(mapping: mapping))
-        .onChange(of: escapeSignal.count) {
-            guard session != nil else { return }
-            session?.cancel()
-            onDragChange(session)
-        }
+        .overlay(tracking(mapping: mapping))
     }
 
     /// 選んだ時間ぶんのプレビュー。開始時のインジケーターと同じく、左端が赤で右へ緑になる。
@@ -68,22 +61,30 @@ struct DragBarView: View {
         .allowsHitTesting(false)
     }
 
-    private func dragGesture(mapping: DragBarMapping) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .local)
-            .onChanged { value in
-                if session == nil {
-                    session = DragBarSession(mapping: mapping, height: Self.height, startX: value.startLocation.x)
-                }
-                session?.move(toX: value.location.x, y: value.location.y)
+    private func tracking(mapping: DragBarMapping) -> some View {
+        DragTrackingRepresentable(
+            onBegin: { point in
+                session = DragBarSession(mapping: mapping, height: Self.height, startX: point.x)
+                session?.move(toX: point.x, y: point.y)
                 onDragChange(session)
-            }
-            .onEnded { value in
-                let outcome = session?.release(atX: value.location.x, y: value.location.y) ?? .cancel
+            },
+            onMove: { point in
+                session?.move(toX: point.x, y: point.y)
+                onDragChange(session)
+            },
+            onEscape: {
+                Log.app.info("ドラッグを Esc でキャンセル")
+                session?.cancel()
+                onDragChange(session)
+            },
+            onEnd: { point in
+                let outcome = session?.release(atX: point.x, y: point.y) ?? .cancel
                 session = nil
                 onDragChange(nil)
                 if case .start(let minutes) = outcome {
                     onFinish(minutes)
                 }
             }
+        )
     }
 }

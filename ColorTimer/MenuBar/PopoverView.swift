@@ -3,13 +3,9 @@ import SwiftUI
 /// 左クリックで開く設定パネルの中身（SPEC 3.2）。
 struct PopoverView: View {
     let model: IndicatorModel
-    let escapeSignal: EscapeSignal
     let onStart: (Int) -> Void
-    /// ドラッグバーを離したとき。キャンセル済みかの最終判定は呼び出し側で行う。
-    let onDragFinish: (Int) -> Void
     let onTogglePause: () -> Void
     let onStop: () -> Void
-    let onDraggingChange: (Bool) -> Void
 
     @AppStorage(SettingsKey.maxDurationMinutes) private var maxMinutes = SettingsDefault.maxDurationMinutes
     @AppStorage(SettingsKey.colorSteps) private var colorSteps = SettingsDefault.colorSteps
@@ -31,12 +27,8 @@ struct PopoverView: View {
                     maxMinutes: maxMinutes,
                     colorSteps: colorSteps,
                     redZoneRatio: redZoneRatio,
-                    escapeSignal: escapeSignal,
-                    onDragChange: { session in
-                        dragSession = session
-                        onDraggingChange(session != nil)
-                    },
-                    onFinish: onDragFinish
+                    onDragChange: { dragSession = $0 },
+                    onFinish: onStart
                 )
                 HStack {
                     Text("1分")
